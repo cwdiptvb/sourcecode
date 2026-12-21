@@ -1,28 +1,42 @@
-name: Deploy to Surge
+name: Deploy to AwardSpace via FTP
 
 on:
   push:
     branches:
-      - main
+      - main  # Change to 'master' if that is your default branch
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
+      - name: Checkout repository code
         uses: actions/checkout@v4
 
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+      # Optional: Uncomment and edit if you use a static site generator
+      # - name: Setup Node.js
+      #   uses: actions/setup-node@v4
+      #   with:
+      #     node-version: '20'
+      # - name: Install and build
+      #   run: |
+      #     npm ci
+      #     npm run build
+
+      - name: Sync files to AwardSpace via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          node-version: 24
-
-      - name: Install Surge
-        run: npm install -g surge
-
-      - name: Deploy to Surge
-        run: surge . http://iptvpro.ddns.net
-        env:
-          SURGE_LOGIN: ${{ secrets.SURGE_LOGIN }}
-          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          # Local folder to upload (change to ./dist/ or ./public/ if using a build step)
+          local-dir: ./
+          # Uploads directly into your hosted domain folder (e.g., /yourname.ddns.net/)
+          server-dir: ${{ secrets.DOMAIN_DIR }}
+          # AwardSpace free accounts sometimes have stricter passive FTP/TLS handshakes;
+          # if FTPS fails, uncomment the line below to use plain FTP:
+          # protocol: ftp
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            README.md
