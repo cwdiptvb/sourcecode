@@ -1,0 +1,14 @@
+# Serve your custom 404.html for missing pages
+ErrorDocument 404 /404.html
+
+# Enable URL rewriting to remove .html extensions
+RewriteEngine On
+
+# Optional: Redirect external requests from /page.html to /page (prevents duplicate URLs)
+RewriteCond %{THE_REQUEST} \s/+(.+?)\.html[\s?] [NC]
+RewriteRule ^ /%1 [R=301,L,NE]
+
+# Internally map extensionless URLs (like /about) to their matching .html file (about.html)
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}\.html -f
+RewriteRule ^([^\.]+)$ $1.html [NC,L]
