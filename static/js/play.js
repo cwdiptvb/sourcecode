@@ -357,10 +357,20 @@ async function loadXMLTVSchedule(tvgId, silent = false) {
   }
 }
 
+function showLoading() {
+  $("#loading-container").remove();
+  $("#my-video").hide().before(
+    '<div id="loading-container" style="width:100%;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:#000">' +
+    '<img src="/loading.gif" alt="Loading" style="max-width:100%;max-height:100%">' +
+    '</div>'
+  );
+}
+
 $(document).ready(async function () {
   syncTime();
   setInterval(updateClock, 1000);
   updateClock();
+  showLoading();
   await buildChannelMap();
 
   const tvgId = (new URLSearchParams(window.location.search).get("id") || "").trim();
@@ -418,7 +428,8 @@ function initializePlayer(streamURL) {
 
   player.setup({
     file: streamURL,
-    type: "hls",
+    type: "hls",     // ignore the URL's file extension
+    hlshtml: true,   // use hls.js (also in Safari) so Content-Type doesn't decide
     width: "100%",
     aspectratio: "16:9",
     autostart: true,
@@ -430,6 +441,14 @@ function initializePlayer(streamURL) {
       enableWorker: true,
       lowLatencyMode: false,
       nudgeMaxRetry: 10
+    }
+  });
+
+  // Skip an audio-only first level
+  player.on("levels", e => {
+    const videoLevel = (e.levels || []).findIndex(l => l.height > 0);
+    if (videoLevel > 0 && player.getCurrentQuality() === 0) {
+      player.setCurrentQuality(videoLevel);
     }
   });
 
