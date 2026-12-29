@@ -290,160 +290,153 @@ async function fetchGzippedXML(url) {
   }
 }
 
+// Replace everything from "async function loadXMLTVSchedule" to the end of your script with this.
+
 async function loadXMLTVSchedule(tvgId, silent = false) {
   const scheduleList = document.getElementById("schedule-list");
+  const show = (html) => {
+    if (!silent && scheduleList) scheduleList.innerHTML = html;
+  };
 
-  if (!silent && scheduleList) {
-    scheduleList.innerHTML = "<p>Loading EPG schedule...</p>";
-  }
+  show("<p>Loading EPG schedule...</p>");
 
   if (!XMLTV_URL) {
-    if (scheduleList) {
-      scheduleList.innerHTML = `<p>Cannot load schedule. XMLTV URL not found in M3U header (url-tvg or x-tvg-url).</p>`;
-    }
+    show("<p>Cannot load schedule. XMLTV URL not found in M3U header (url-tvg or x-tvg-url).</p>");
     return;
-  }
-
-  let timezone = "UTC";
-  try {
-    timezone = await getUserTimezone();
-  } catch (err) {
-    if (!silent && scheduleList) {
-      scheduleList.innerHTML = `<p>Schedule shown in UTC as timezone detection failed.<br><strong>Error:</strong> ${err.message}</p>`;
-    }
   }
 
   let xmlDoc;
   try {
-    let xmlText = await fetchGzippedXML(XMLTV_URL);
-    const safeXmlText = xmlText.replace(/&(?!(?:apos|quot|[gl]t|amp);)/g, '&amp;');
-    const parser = new DOMParser();
-    xmlDoc = parser.parseFromString(safeXmlText, "text/xml");
-
-    const errorNode = xmlDoc.querySelector('parsererror');
-    if (errorNode) {
-      throw new Error("XML Parsing Failed (Invalid XML Structure)");
-    }
+    const xmlText = await fetchGzippedXML(XMLTV_URL);
+    const safeXmlText = xmlText.replace(/&(?!(?:apos|quot|[gl]t|amp|#\d+|#x[\da-f]+);)/gi, "&amp;");
+    xmlDoc = new DOMParser().parseFromString(safeXmlText, "text/xml");
+    if (xmlDoc.querySelector("parsererror")) throw new Error("Invalid XML");
   } catch (err) {
-    console.error("Failed during XML fetch or parsing:", err.message);
-if (!silent && scheduleList) {
-scheduleList.innerHTML = <p>Unable to load or parse the XMLTV data from: ${XMLTV_URL}<br><strong>Error:</strong> err_xml_fetch</p>;
+    console.error("Failed during XML fetch or parsing:", err);
+    show(`<p>Unable to load or parse the XMLTV data.<br><strong>Error:</strong> err_xml_fetch</p>`);
+    return;
+  }
+
+  try {
+    const id = CSS.escape(tvgId);
+    if (!xmlDoc.querySelector(`channel[id="${id}"]`)) {
+      show("<p>This channel was not found in the XMLTV file.</p>");
+      return;
+    }
+
+    const programElements = xmlDoc.querySelectorAll(`programme[channel="${id}"]`);
+    if (programElements.length === 0) {
+      show("<p>No program entries found for this channel in the EPG file.</p>");
+      return;
+    }
+
+    SCHEDULE_DATA.length = 0;
+    const now = getAccurateTime();
+    const threeDaysAhead = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+    programElements.forEach(program => {
+      const startUTC = parseXmlTvDateFix(program.getAttribute("start") || "");
+      const stopUTC = parseXmlTvDateFix(program.getAttribute("stop") || "");
+      if (isNaN(startUTC) || isNaN(stopUTC)) return;
+      if (stopUTC < now || startUTC > threeDaysAhead) return;
+
+      SCHEDULE_DATA.push({
+        startUTC,
+        stopUTC,
+        title: program.querySelector("title")?.textContent || "Untitled Program",
+        subtitle: program.querySelector("sub-title")?.textContent,
+        desc: program.querySelector("desc")?.textContent || "No description available."
+      });
+    });
+
+    SCHEDULE_DATA.sort((a, b) => a.startUTC - b.startUTC);
+    renderSchedule();
+  } catch (err) {
+    console.error("Failed during XML processing/rendering:", err);
+    show("<p>Unable to process the XMLTV data.<br><strong>Error Code:</strong> err_processing_xml_data</p>");
+  }
 }
-return;
-}
-try {
-const channelElement = xmlDoc.querySelector(channel[id="${tvgId}"]);
-if (!channelElement) {
-if (!silent && scheduleList) {
-scheduleList.innerHTML = <p>Channel with ID '${tvgId}' not found in the XMLTV file.</p>;
-}
-return;
-}
-const programElements = xmlDoc.querySelectorAll(programme[channel="${tvgId}"]);
-if (programElements.length === 0) {
-if (!silent && scheduleList) {
-scheduleList.innerHTML = <p>No program entries found for this channel in the EPG file.</p>;
-}
-return;
-}
-SCHEDULE_DATA.length = 0;
-const now = getAccurateTime();
-const threeDaysAhead = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-programElements.forEach(program => {
-const startStr = program.getAttribute('start');
-const stopStr = program.getAttribute('stop');
-if (!startStr || !stopStr || startStr.length < 14 || stopStr.length < 14) return;
-const startUTC = parseXmlTvDateFix(startStr);
-const stopUTC = parseXmlTvDateFix(stopStr);
-if (isNaN(startUTC.getTime()) || isNaN(stopUTC.getTime())) return;
-if (stopUTC < now) return;
-if (startUTC > threeDaysAhead) return;
-const title = program.querySelector('title')?.textContent || "Untitled Program";
-const subtitle = program.querySelector('sub-title')?.textContent;
-const desc = program.querySelector('desc')?.textContent || "No description available.";
-SCHEDULE_DATA.push({ startUTC, stopUTC, title, subtitle, desc });
-});
-SCHEDULE_DATA.sort((a, b) => a.startUTC - b.startUTC);
-renderSchedule();
-} catch (err) {
-console.error("Failed during XML processing/rendering:", err.message, err.stack);
-if (!silent && scheduleList) {
-scheduleList.innerHTML = <p>Unable to process or display the XMLTV data.<br><strong>Error Code:</strong> err_processing_xml_data</p>;
-}
-}
-}
+
 $(document).ready(async function () {
-syncTime();
-setInterval(updateClock, 1000);
-updateClock();
-await buildChannelMap();
-const urlParams = new URLSearchParams(window.location.search);
-const tvgId = urlParams.get('id');
-if (!tvgId || tvgId.trim() === "") {
-showError("invalid_id", "(No ID specified)");
-return;
-}
-CURRENT_TVG_ID = tvgId;
-const channelInfo = CHANNEL_NAME_MAP[tvgId];
-if (!channelInfo) {
-showError("invalid_id", tvgId);
-return;
-}
-const channelName = channelInfo.name;
-document.title = Watch ${channelName} Free Online - Free Live TV;
-$('main h2').text(Now Streaming: ${channelName});
-$('#schedule-title').text(${channelName} Schedule);
-getStreamURL(tvgId, function (rawStreamURL) {
-initializePlayer(rawStreamURL);
+  syncTime();
+  setInterval(updateClock, 1000);
+  updateClock();
+  await buildChannelMap();
+
+  const tvgId = (new URLSearchParams(window.location.search).get("id") || "").trim();
+  if (!tvgId) {
+    showError("invalid_id", "(No ID specified)");
+    return;
+  }
+
+  // An empty map means the playlist failed to load, not that the ID is wrong
+  if (Object.keys(CHANNEL_NAME_MAP).length === 0) {
+    showError("playlist_load");
+    return;
+  }
+
+  const channelInfo = CHANNEL_NAME_MAP[tvgId];
+  if (!channelInfo) {
+    showError("invalid_id", tvgId);
+    return;
+  }
+
+  CURRENT_TVG_ID = tvgId;
+  const channelName = channelInfo.name;
+  document.title = `Watch ${channelName} Free Online - Free Live TV`;
+  $("main h2").text(`Now Streaming: ${channelName}`);
+  $("#schedule-title").text(`${channelName} Schedule`);
+
+  initializePlayer(channelInfo.url);
+  loadXMLTVSchedule(tvgId);
+
+  setInterval(renderSchedule, 60000);
+  setInterval(() => loadXMLTVSchedule(CURRENT_TVG_ID, true), 30 * 60 * 1000);
+  setInterval(syncTime, 10 * 60 * 1000);
 });
-loadXMLTVSchedule(tvgId);
-setInterval(renderSchedule, 60000);
-setInterval(() => loadXMLTVSchedule(CURRENT_TVG_ID, true), 30 * 60 * 1000);
-setInterval(syncTime, 10 * 60 * 1000);
-});
+
 function initializePlayer(streamURL) {
-const player = jwplayer("my-video");
-player.setup({
-file: streamURL,
-type: "hls",
-width: "100%",
-aspectratio: "16:9",
-autostart: true,
-primary: "html5",
-preload: "auto",
-mute: false,
-hlsjsConfig: {
-startLevel: -1,
-capLevelToPlayerSize: true,
-enableWorker: true,
-lowLatencyMode: false,
-nudgeMaxRetry: 10
-}
-});
-player.on('levels', function(e) {
-if (e.levels && e.levels.length > 1) {
-const videoLevelIndex = e.levels.findIndex(lvl => lvl.height && lvl.height > 0);
-if (videoLevelIndex > 0 && player.getCurrentQuality() === 0) {
-player.setCurrentQuality(videoLevelIndex);
-}
-}
-});
-const stallTimer = setTimeout(function() {
-if ($("#loading-container").length) {
-console.warn("Player stall timeout — stream may be unreachable or blocked.");
-showError("stall_timeout");
-}
-}, 12000);
-const forceRevealTimer = setTimeout(function() {
-if ($("#loading-container").length) {
-revealPlayer();
-}
-}, 3000);
-function revealPlayer() {
-clearTimeout(stallTimer);
-clearTimeout(forceRevealTimer);
-$("#loading-container").remove();
-$("#my-video").show();
-}
-player.on('ready play firstFrame buffer', revealPlayer);
+  if (typeof jwplayer !== "function") {
+    showError("player_missing");
+    return;
+  }
+
+  const player = jwplayer("my-video");
+  let stallTimer = null;
+
+  function revealPlayer() {
+    clearTimeout(stallTimer);
+    $("#loading-container").remove();
+    $("#my-video").show();
+  }
+
+  function fail(code, event) {
+    clearTimeout(stallTimer);
+    console.error("Player error:", event);
+    showError(code);
+  }
+
+  player.setup({
+    file: streamURL,
+    type: "hls",
+    width: "100%",
+    aspectratio: "16:9",
+    autostart: true,
+    preload: "auto",
+    mute: false,
+    hlsjsConfig: {
+      startLevel: -1,
+      capLevelToPlayerSize: true,
+      enableWorker: true,
+      lowLatencyMode: false,
+      nudgeMaxRetry: 10
+    }
+  });
+
+  player.on("ready", revealPlayer);
+  player.on("setupError", e => fail("player_setup_" + e.code, e));
+  player.on("error", e => fail("player_" + e.code, e));
+
+  // Only fires if the player never becomes ready
+  stallTimer = setTimeout(() => fail("stall_timeout"), 12000);
 }
