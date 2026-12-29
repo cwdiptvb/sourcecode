@@ -1,4 +1,5 @@
-const M3U_URL = "http://iptvpro.ddns.net/tv_channels.m3u";
+javascript
+const M3U_URL = "http://ddns.net";
 let CHANNEL_NAME_MAP = {};
 let XMLTV_URL = null;
 let CURRENT_TVG_ID = null;
@@ -8,10 +9,9 @@ let TIME_OFFSET = 0;
 let LAST_TIME_SYNC = null;
 
 function copyPlaylistURL() {
-  const url = "http://iptvpro.ddns.net/tv_channels.m3u";
-  navigator.clipboard.writeText(url).then(() => {
+  navigator.clipboard.writeText(M3U_URL).then(() => {
     alert("Playlist URL copied to clipboard!");
-  }).catch(err => {
+  }).catch(() => {
     alert("Failed to copy URL.");
   });
 }
@@ -21,14 +21,15 @@ function getAccurateTime() {
 }
 
 function updateClock() {
+  const clockEl = document.getElementById('schedule-clock');
+  if (!clockEl) return;
   const now = getAccurateTime();
-  const timeString = now.toLocaleTimeString([], {
+  clockEl.textContent = now.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hour12: false
   });
-  document.getElementById('schedule-clock').textContent = timeString;
 }
 
 function formatTimeRemaining(ms) {
@@ -44,7 +45,7 @@ function formatTimeRemaining(ms) {
 async function syncTime() {
   try {
     const before = Date.now();
-    const response = await fetch('https://worldtimeapi.org/api/timezone/Etc/UTC');
+    const response = await fetch('https://worldtimeapi.org');
     const after = Date.now();
 
     if (!response.ok) throw new Error('Time sync failed');
@@ -56,8 +57,6 @@ async function syncTime() {
 
     TIME_OFFSET = adjustedServerTime - after;
     LAST_TIME_SYNC = Date.now();
-
-    console.log(`✅ Time synchronized. Offset: ${TIME_OFFSET}ms`);
 
     updateClock();
     if (SCHEDULE_DATA.length > 0) {
@@ -110,7 +109,6 @@ async function buildChannelMap() {
         const epgUrlMatch = lines[i].match(/(?:url-tvg|x-tvg-url)="([^"]+)"/i);
         if (epgUrlMatch && epgUrlMatch[1]) {
           XMLTV_URL = epgUrlMatch[1];
-          console.log(`✅ Dynamically loaded XMLTV URL: ${XMLTV_URL}`);
         }
       }
 
@@ -130,10 +128,6 @@ async function buildChannelMap() {
         currentName = null;
       }
     }
-    if (!XMLTV_URL) {
-      console.warn("⚠️ Could not find url-tvg or x-tvg-url in M3U header. Schedule may not load.");
-    }
-    console.log("✅ Channel Map built successfully.");
   } catch (error) {
     console.error("❌ Error building channel map:", error);
   }
@@ -150,11 +144,10 @@ function getStreamURL(tvgId, callback) {
 
 async function getUserTimezone() {
   try {
-    const res = await fetch("https://ipapi.co/timezone");
+    const res = await fetch("https://ipapi.co");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.text();
   } catch (err) {
-    console.warn("⚠️ Failed to detect timezone:", err);
     throw new Error("err_timezone");
   }
 }
@@ -176,7 +169,7 @@ const parseXmlTvDateFix = (dateStr) => {
 
 function renderSchedule() {
   const scheduleList = document.getElementById("schedule-list");
-  if (SCHEDULE_DATA.length === 0) return;
+  if (!scheduleList || SCHEDULE_DATA.length === 0) return;
 
   scheduleList.innerHTML = "";
   const groupedByDay = {};
@@ -301,56 +294,56 @@ async function fetchGzippedXML(url) {
 async function loadXMLTVSchedule(tvgId, silent = false) {
   const scheduleList = document.getElementById("schedule-list");
 
-  if (!silent) {
+  if (!silent && scheduleList) {
     scheduleList.innerHTML = "<p>Loading EPG schedule...</p>";
   }
 
   if (!XMLTV_URL) {
-    scheduleList.innerHTML = `<p>⚠️ Cannot load schedule. XMLTV URL not found in M3U header (url-tvg or x-tvg-url).</p>`;
+    if (scheduleList) {
+      scheduleList.innerHTML = `<p>⚠️ Cannot load schedule. XMLTV URL not found in M3U header (url-tvg or x-tvg-url).</p>`;
+    }
     return;
   }
-
-  const xmltvUrl = XMLTV_URL;
 
   let timezone = "UTC";
   try {
     timezone = await getUserTimezone();
   } catch (err) {
-    if (!silent) {
+    if (!silent && scheduleList) {
       scheduleList.innerHTML = `<p>⚠️ Schedule shown in UTC as timezone detection failed.<br><strong>Error:</strong> ${err.message}</p>`;
     }
   }
 
   let xmlDoc;
   try {
-    let xmlText = await fetchGzippedXML(xmltvUrl);
-const safeXmlText = xmlText.replace(/&(?!(?:apos|quot|[gl]t|amp);)/g, '&');
-const parser = new DOMParser();
-xmlDoc = parser.parseFromString(safeXmlText, "text/xml");
-const errorNode = xmlDoc.querySelector('parsererror');
-if (errorNode) {
-console.error("XML Parsing Failed:", errorNode.textContent);
-throw new Error("XML Parsing Failed (Invalid XML Structure)");
-}
-} catch (err) {
+    let xmlText = await fetchGzippedXML(XMLTV_URL);
+    const safeXmlText = xmlText.replace(/&(?!(?:apos|quot|[gl]t|amp);)/g, '&amp;');
+    const parser = new DOMParser();
+    xmlDoc = parser.parseFromString(safeXmlText, "text/xml");
+
+    const errorNode = xmlDoc.querySelector('parsererror');
+    if (errorNode) {
+      throw new Error("XML Parsing Failed (Invalid XML Structure)");
+    }
+  } catch (err) {
+Use code with caution.
 console.error("❌ Failed during XML fetch or parsing:", err.message);
-if (!silent) {
-scheduleList.innerHTML = <p>Unable to load or parse the XMLTV data from: ${xmltvUrl}<br><strong>Error:</strong> err_xml_fetch</p>;
+if (!silent && scheduleList) {
+scheduleList.innerHTML = <p>Unable to load or parse the XMLTV data from: ${XMLTV_URL}<br><strong>Error:</strong> err_xml_fetch</p>;
 }
 return;
 }
 try {
-const targetChannelId = tvgId;
-const channelElement = xmlDoc.querySelector(channel[id="${targetChannelId}"]);
+const channelElement = xmlDoc.querySelector(channel[id="${tvgId}"]);
 if (!channelElement) {
-if (!silent) {
-scheduleList.innerHTML = <p>Channel with ID '${targetChannelId}' not found in the XMLTV file.</p>;
+if (!silent && scheduleList) {
+scheduleList.innerHTML = <p>Channel with ID '${tvgId}' not found in the XMLTV file.</p>;
 }
 return;
 }
-const programElements = xmlDoc.querySelectorAll(programme[channel="${targetChannelId}"]);
+const programElements = xmlDoc.querySelectorAll(programme[channel="${tvgId}"]);
 if (programElements.length === 0) {
-if (!silent) {
+if (!silent && scheduleList) {
 scheduleList.innerHTML = <p>No program entries found for this channel in the EPG file.</p>;
 }
 return;
@@ -373,21 +366,17 @@ const desc = program.querySelector('desc')?.textContent || "No description avail
 SCHEDULE_DATA.push({ startUTC, stopUTC, title, subtitle, desc });
 });
 SCHEDULE_DATA.sort((a, b) => a.startUTC - b.startUTC);
-if (!silent) {
-console.log("✅ Schedule data loaded successfully.");
-} else {
-console.log("✅ Schedule data refreshed in background.");
-}
 renderSchedule();
 } catch (err) {
 console.error("❌ Failed during XML processing/rendering:", err.message, err.stack);
-if (!silent) {
+if (!silent && scheduleList) {
 scheduleList.innerHTML = <p>Unable to process or display the XMLTV data.<br><strong>Error Code:</strong> err_processing_xml_data</p>;
 }
 }
 }
 $(document).ready(async function () {
-await syncTime();
+// Don't let syncTime block player startup if worldtimeapi is slow
+syncTime();
 setInterval(updateClock, 1000);
 updateClock();
 await buildChannelMap();
@@ -397,83 +386,30 @@ if (!tvgId || tvgId.trim() === "") {
 showError("invalid_id", "(No ID specified)");
 return;
 }
-const targetTvgId = tvgId;
-CURRENT_TVG_ID = targetTvgId;
-const channelInfo = CHANNEL_NAME_MAP[targetTvgId];
+CURRENT_TVG_ID = tvgId;
+const channelInfo = CHANNEL_NAME_MAP[tvgId];
 if (!channelInfo) {
-showError("invalid_id", targetTvgId);
+showError("invalid_id", tvgId);
 return;
 }
 const channelName = channelInfo.name;
 document.title = Watch ${channelName} Free Online - Free Live TV;
 $('main h2').text(Now Streaming: ${channelName});
 $('#schedule-title').text(${channelName} Schedule);
-getStreamURL(targetTvgId, async function (rawStreamURL) {
-const normalized = await normalizeStreamURL(rawStreamURL);
-initializePlayer(normalized.url);
+// Initialize player immediately without blocking on normalizeStreamURL fetch
+getStreamURL(tvgId, function (rawStreamURL) {
+initializePlayer(rawStreamURL);
 });
-await loadXMLTVSchedule(targetTvgId);
-setInterval(() => {
-renderSchedule();
-}, 60000);
-setInterval(() => {
-loadXMLTVSchedule(CURRENT_TVG_ID, true);
-}, 30 * 60 * 1000);
+loadXMLTVSchedule(tvgId);
+setInterval(renderSchedule, 60000);
+setInterval(() => loadXMLTVSchedule(CURRENT_TVG_ID, true), 30 * 60 * 1000);
 setInterval(syncTime, 10 * 60 * 1000);
 });
-async function normalizeStreamURL(streamURL, _depth) {
-const depth = _depth || 0;
-if (depth > 5) return { url: streamURL };
-try {
-const r = await fetch(streamURL, { cache: "no-store" });
-const finalUrl = r.url || streamURL;
-const ct = (r.headers.get("content-type") || "").toLowerCase();
-if (ct.includes("video/mp2t") || ct.includes("video/mpeg")) {
-return { url: makeSyntheticPlaylist(finalUrl) };
-}
-const text = (await r.text()).replace(/^\uFEFF/, "");
-const trimmed = text.trim();
-if (trimmed.startsWith("#EXTM3U")) {
-return { url: finalUrl };
-}
-if (trimmed.includes("#EXTINF")) {
-const absolute = ("#EXTM3U\n" + trimmed)
-.split(/\r?\n/)
-.map(l => {
-const line = l.trim();
-return line && !line.startsWith("#") ? new URL(line, finalUrl).href : line;
-})
-.join("\n");
-return {
-url: URL.createObjectURL(
-new Blob([absolute], { type: "application/vnd.apple.mpegurl" })
-)
-};
-}
-const lines = text.split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith("#"));
-if (lines.length === 1) {
-const resolved = new URL(lines[0], finalUrl).href;
-if (resolved.toLowerCase().includes(".m3u8")) {
-return normalizeStreamURL(resolved, depth + 1);
-}
-return { url: makeSyntheticPlaylist(resolved) };
-}
-return { url: finalUrl };
-} catch (e) {
-return { url: streamURL };
-}
-}
-function makeSyntheticPlaylist(rawUrl) {
-const playlist =
-#EXTM3U #EXT-X-VERSION:3 #EXT-X-TARGETDURATION:10 #EXT-X-MEDIA-SEQUENCE:0 #EXTINF:10, ${rawUrl} ;
-const blob = new Blob([playlist], { type: "application/vnd.apple.mpegurl" });
-return URL.createObjectURL(blob);
-}
 function initializePlayer(streamURL) {
 const player = jwplayer("my-video");
 player.setup({
 file: streamURL,
-type: "hls", // Fixed: JW Player requires "hls", not "application/x-mpegURL"
+type: "hls",
 width: "100%",
 aspectratio: "16:9",
 autostart: true,
@@ -481,16 +417,14 @@ primary: "html5",
 preload: "auto",
 mute: false,
 hlsjsConfig: {
-// Skip index 0 if the master playlist starts with an audio-only rendition
 startLevel: -1,
 capLevelToPlayerSize: true,
 enableWorker: true,
 lowLatencyMode: false,
-// Helps recover when live IPTV streams have timestamp gaps or codec switches
 nudgeMaxRetry: 10
 }
 });
-// Automatically switch away from audio-only levels if hls.js selects one
+// Switch away from audio-only levels if hls.js picks one
 player.on('levels', function(e) {
 if (e.levels && e.levels.length > 1) {
 const videoLevelIndex = e.levels.findIndex(lvl => lvl.height && lvl.height > 0);
@@ -501,21 +435,20 @@ player.setCurrentQuality(videoLevelIndex);
 });
 const stallTimer = setTimeout(function() {
 if ($("#loading-container").length) {
-console.warn("Player stall timeout — stream may be unreachable or codec unsupported.");
+console.warn("Player stall timeout — stream may be unreachable or blocked by Mixed Content (HTTP on HTTPS).");
 showError("stall_timeout");
 }
 }, 12000);
 const forceRevealTimer = setTimeout(function() {
 if ($("#loading-container").length) {
-console.warn("Forcing player reveal after timeout — events may not have fired.");
 revealPlayer();
 }
-}, 4000);
+}, 3000);
 function revealPlayer() {
 clearTimeout(stallTimer);
 clearTimeout(forceRevealTimer);
 $("#loading-container").remove();
 $("#my-video").show();
 }
-player.on('ready play firstFrame', revealPlayer);
+player.on('ready play firstFrame buffer', revealPlayer);
 }
