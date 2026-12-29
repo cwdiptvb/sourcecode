@@ -1,5 +1,5 @@
 javascript
-const M3U_URL = "http://ddns.net";
+const M3U_URL = "http://iptvpro.ddns.net/tv_channels.m3u";
 let CHANNEL_NAME_MAP = {};
 let XMLTV_URL = null;
 let CURRENT_TVG_ID = null;
