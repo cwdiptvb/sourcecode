@@ -1,4 +1,3 @@
-javascript
 const M3U_URL = "http://iptvpro.ddns.net/tv_channels.m3u";
 let CHANNEL_NAME_MAP = {};
 let XMLTV_URL = null;
@@ -63,7 +62,7 @@ async function syncTime() {
       renderSchedule();
     }
   } catch (error) {
-    console.warn('⚠️ Time sync failed, using local time:', error);
+    console.warn('Time sync failed, using local time:', error);
     TIME_OFFSET = 0;
   }
 }
@@ -129,7 +128,7 @@ async function buildChannelMap() {
       }
     }
   } catch (error) {
-    console.error("❌ Error building channel map:", error);
+    console.error("Error building channel map:", error);
   }
 }
 
@@ -300,7 +299,7 @@ async function loadXMLTVSchedule(tvgId, silent = false) {
 
   if (!XMLTV_URL) {
     if (scheduleList) {
-      scheduleList.innerHTML = `<p>⚠️ Cannot load schedule. XMLTV URL not found in M3U header (url-tvg or x-tvg-url).</p>`;
+      scheduleList.innerHTML = `<p>Cannot load schedule. XMLTV URL not found in M3U header (url-tvg or x-tvg-url).</p>`;
     }
     return;
   }
@@ -310,7 +309,7 @@ async function loadXMLTVSchedule(tvgId, silent = false) {
     timezone = await getUserTimezone();
   } catch (err) {
     if (!silent && scheduleList) {
-      scheduleList.innerHTML = `<p>⚠️ Schedule shown in UTC as timezone detection failed.<br><strong>Error:</strong> ${err.message}</p>`;
+      scheduleList.innerHTML = `<p>Schedule shown in UTC as timezone detection failed.<br><strong>Error:</strong> ${err.message}</p>`;
     }
   }
 
@@ -326,8 +325,7 @@ async function loadXMLTVSchedule(tvgId, silent = false) {
       throw new Error("XML Parsing Failed (Invalid XML Structure)");
     }
   } catch (err) {
-Use code with caution.
-console.error("❌ Failed during XML fetch or parsing:", err.message);
+    console.error("Failed during XML fetch or parsing:", err.message);
 if (!silent && scheduleList) {
 scheduleList.innerHTML = <p>Unable to load or parse the XMLTV data from: ${XMLTV_URL}<br><strong>Error:</strong> err_xml_fetch</p>;
 }
@@ -348,7 +346,7 @@ scheduleList.innerHTML = <p>No program entries found for this channel in the EPG
 }
 return;
 }
-SCHEDULE_DATA = [];
+SCHEDULE_DATA.length = 0;
 const now = getAccurateTime();
 const threeDaysAhead = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
 programElements.forEach(program => {
@@ -368,14 +366,13 @@ SCHEDULE_DATA.push({ startUTC, stopUTC, title, subtitle, desc });
 SCHEDULE_DATA.sort((a, b) => a.startUTC - b.startUTC);
 renderSchedule();
 } catch (err) {
-console.error("❌ Failed during XML processing/rendering:", err.message, err.stack);
+console.error("Failed during XML processing/rendering:", err.message, err.stack);
 if (!silent && scheduleList) {
 scheduleList.innerHTML = <p>Unable to process or display the XMLTV data.<br><strong>Error Code:</strong> err_processing_xml_data</p>;
 }
 }
 }
 $(document).ready(async function () {
-// Don't let syncTime block player startup if worldtimeapi is slow
 syncTime();
 setInterval(updateClock, 1000);
 updateClock();
@@ -396,7 +393,6 @@ const channelName = channelInfo.name;
 document.title = Watch ${channelName} Free Online - Free Live TV;
 $('main h2').text(Now Streaming: ${channelName});
 $('#schedule-title').text(${channelName} Schedule);
-// Initialize player immediately without blocking on normalizeStreamURL fetch
 getStreamURL(tvgId, function (rawStreamURL) {
 initializePlayer(rawStreamURL);
 });
@@ -424,7 +420,6 @@ lowLatencyMode: false,
 nudgeMaxRetry: 10
 }
 });
-// Switch away from audio-only levels if hls.js picks one
 player.on('levels', function(e) {
 if (e.levels && e.levels.length > 1) {
 const videoLevelIndex = e.levels.findIndex(lvl => lvl.height && lvl.height > 0);
@@ -435,7 +430,7 @@ player.setCurrentQuality(videoLevelIndex);
 });
 const stallTimer = setTimeout(function() {
 if ($("#loading-container").length) {
-console.warn("Player stall timeout — stream may be unreachable or blocked by Mixed Content (HTTP on HTTPS).");
+console.warn("Player stall timeout — stream may be unreachable or blocked.");
 showError("stall_timeout");
 }
 }, 12000);
