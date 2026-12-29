@@ -405,61 +405,48 @@ $(document).ready(async function () {
   setInterval(syncTime, 10 * 60 * 1000);
 });
 
-// Needs hls.js on the page, before this script:
-// <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
+// Your Worker's address, no trailing slash
+const PROXY_URL = "https://YOUR-WORKER.YOUR-NAME.workers.dev";
+
 function initializePlayer(streamURL) {
-  const video = document.createElement("video");
-  video.controls = true;
-  video.autoplay = true;
-  video.playsInline = true;
-  video.style.cssText = "width:100%;aspect-ratio:16/9;background:#000";
-  $("#my-video").empty().append(video);
+  if (typeof jwplayer !== "function") {
+    showError("player_missing");
+    return;
+  }
 
-  let done = false;
-  let recoveries = 0;
-  const stallTimer = setTimeout(() => fail("stall_timeout"), 15000);
+  const player = jwplayer("my-video");
+  let stallTimer = null;
 
-  function reveal() {
-    if (done) return;
-    done = true;
+  function revealPlayer() {
     clearTimeout(stallTimer);
     $("#loading-container").remove();
     $("#my-video").show();
-    // iOS blocks autoplay with sound, so fall back to muted
-    video.play().catch(() => {
-      video.muted = true;
-      video.play().catch(() => {});
-    });
   }
 
-  function fail(code, detail) {
-    done = true;
+  function fail(code, event) {
     clearTimeout(stallTimer);
-    console.error("Player error:", code, detail);
-    video.pause();
+    console.error("Player error:", event);
     showError(code);
   }
 
-  if (window.Hls && Hls.isSupported()) {
-    // hls.js reads the bytes itself, so Content-Type doesn't matter
-    video.disableRemotePlayback = true; // required for iPhone's ManagedMediaSource
-    const hls = new Hls({ capLevelToPlayerSize: true });
-    hls.on(Hls.Events.MANIFEST_PARSED, reveal);
-    hls.on(Hls.Events.ERROR, (event, data) => {
-      if (!data.fatal) return;
-      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && recoveries++ < 2) {
-        hls.recoverMediaError();
-        return;
-      }
-      hls.destroy();
-      fail(data.details, data);
-    });
-    hls.loadSource(streamURL);
-    hls.attachMedia(video);
-  } else {
-    // Older iOS: native player, which does depend on correct headers
-    video.addEventListener("loadedmetadata", reveal);
-    video.addEventListener("error", () => fail("native_playback", video.error));
-    video.src = streamURL;
-  }
+  player.setup({
+    file: `${PROXY_URL}/p.m3u8?u=${encodeURIComponent(streamURL)}`,
+    type: "hls",
+    width: "100%",
+    aspectratio: "16:9",
+    autostart: true,
+    preload: "auto",
+    mute: false
+  });
+
+  player.on("levels", e => {
+    const videoLevel = (e.levels || []).findIndex(l => l.height > 0);
+    if (videoLevel > 0 && player.getCurrentQuality() === 0) {
+      player.setCurrentQuality(videoLevel);
+    }
+  });
+  player.on("ready", revealPlayer);
+  player.on("setupError", e => fail("player_setup_" + e.code, e));
+  player.on("error", e => fail("player_" + e.code, e));
+  stallTimer = setTimeout(() => fail("stall_timeout"), 12000);
 }
