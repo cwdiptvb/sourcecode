@@ -217,7 +217,7 @@ http://40.160.24.52/COOKING_CHANNEL/index.m3u8
 #EXTINF:-1 tvg-id="Tennis.Channel.HD.us2" tvg-logo="https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/tennis-channel-us.png" tvg-name="The Tennis Channel" group-title="Sports",The Tennis Channel
 https://ftv.itscwd273.workers.dev/?id=TENNISCHANNEL
 #EXTINF:-1 tvg-id="The.Weather.Channel.HD.us2" tvg-logo="https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/the-weather-channel-us.png" tvg-name="The Weather Channel" group-title="Entertainment",The Weather Channel
-http://40.160.24.58/THE_WEATHER_CHANNEL/index.m3u8
+https://a-cdn.klowdtv.com/live2/theweatherchannel_720p/playlist.m3u8
 #EXTINF:-1 tvg-id="TLC.HD.(US).us2" tvg-logo="https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/tlc-us.png" tvg-name="TLC" group-title="Entertainment",TLC
 http://4.30.180.36:8420/tlc/index.m3u8?token=test
 #EXTINF:-1 tvg-id="TNT.HD.us2" tvg-logo="https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/tnt-us.png" tvg-name="TNT" group-title="Entertainment",TNT
