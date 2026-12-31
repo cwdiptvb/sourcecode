@@ -406,7 +406,7 @@ $(document).ready(async function () {
 });
 
 // Your Worker's address, no trailing slash
-const PROXY_URL = "https://YOUR-WORKER.YOUR-NAME.workers.dev";
+const PROXY_URL = "https://ftv.itscwd273.workers.dev";
 
 function initializePlayer(streamURL) {
   if (typeof jwplayer !== "function") {
