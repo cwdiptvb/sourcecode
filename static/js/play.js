@@ -1,4 +1,4 @@
-const M3U_URL = "http://iptvpro.ddns.net/tv_channels.m3u";
+const M3U_URL = "https://iptvpro.ddns.net/tv_channels.m3u";
 let CHANNEL_NAME_MAP = {};
 let XMLTV_URL = null;
 let CURRENT_TVG_ID = null;
