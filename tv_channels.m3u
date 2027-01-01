@@ -53,6 +53,8 @@ http://4.30.180.36:8420/cnbc/index.m3u8?token=test
 http://4.30.180.36:8420/cnn/index.m3u8?token=test
 #EXTINF:-1 tvg-id="Comedy.Central.HD.us2" tvg-logo="https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/comedy-central-us.png" tvg-name="Comedy Central" group-title="Entertainment",Comedy Central
 http://4.30.180.36:8420/comedycentral/index.m3u8?token=test
+#EXTINF:-1 tvg-id="Create.us2" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Create_TV_network_logo.svg/3840px-Create_TV_network_logo.svg.png" tvg-name="Create" group-title="Entertainment",Create
+https://create.lls.pbs.org/index.m3u8
 #EXTINF:-1 tvg-id="Crime.and.Investigation.HD.us2" tvg-logo="https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/crime-and-investigation-us.png" tvg-name="Crime & Investigation Network" group-title="Entertainment",Crime & Investigation
 https://gpuserver3.tier1streams.com/CRIME_AND_INVESTIGATION/index.m3u8
 #EXTINF:-1 tvg-id="CW.Plus.East.us2" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/a/a7/2021_The_CW_Plus_Logo.png" tvg-name="CW Plus" group-title="Entertainment",CW Plus
